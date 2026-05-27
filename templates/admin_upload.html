@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Importer - KaraoKing Admin</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/all.min.css') }}">
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <i class="fas fa-music"></i>
+                <span>KaraoKing Admin</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/admin" class="nav-item">
+                    <i class="fas fa-th-large"></i> Tableau de bord
+                </a>
+                <a href="/admin/upload" class="nav-item active">
+                    <i class="fas fa-cloud-upload-alt"></i> Importer
+                </a>
+                <a href="/admin/catalogue" class="nav-item">
+                    <i class="fas fa-folder-tree"></i> Catalogue
+                </a>
+                <a href="/admin/analytics" class="nav-item">
+                    <i class="fas fa-chart-line"></i> Analytics
+                </a>
+                <a href="/admin/alerts" class="nav-item">
+                    <i class="fas fa-bell"></i> Alertes
+                </a>
+                {% if current_admin_role == 'superadmin' %}
+                <a href="/admin/users" class="nav-item">
+                    <i class="fas fa-users-cog"></i> Gestion utilisateurs
+                </a>
+                {% endif %}
+                <a href="/admin/logout" class="nav-item nav-logout">
+                    <i class="fas fa-sign-out-alt"></i> Déconnexion
+                </a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="admin-header">
+                <h1>Importer une chanson</h1>
+                <a href="/admin" class="btn btn-outline-light">
+                    <i class="fas fa-arrow-left"></i> Retour
+                </a>
+            </header>
+
+            <div class="upload-card">
+                <form id="uploadForm" enctype="multipart/form-data">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="songTitle">Titre de la chanson</label>
+                            <input type="text" id="songTitle" placeholder="Détecté automatiquement" disabled>
+                        </div>
+                        <div class="form-group">
+                            <label for="artistName">Nom de l'artiste</label>
+                            <input type="text" id="artistName" name="artist" placeholder="Entrez le nom de l'artiste">
+                        </div>
+                    </div>
+
+                    <!-- audio -->
+                    <div class="form-group">
+                        <label>Fichier audio <span class="required">*</span></label>
+                        <div class="file-drop" id="audioDropZone">
+                            <i class="fas fa-music fa-2x"></i>
+                            <p>Déposez un fichier audio ou <span class="link">parcourir</span></p>
+                            <small>MP3, WAV, FLAC, M4A, OGG</small>
+                            <input type="file" id="audioFile" accept="audio/*" hidden>
+                        </div>
+                        <div class="file-selected" id="audioSelected" style="display:none;">
+                            <i class="fas fa-file-audio"></i>
+                            <span id="audioFileName"></span>
+                            <button type="button" class="btn-icon" onclick="clearAudio()"><i class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- paroles -->
+                    <div class="form-group">
+                        <label>Fichier de paroles (SRT ou LRC)</label>
+                        <div class="file-drop file-drop-sm" id="srtDropZone">
+                            <i class="fas fa-closed-captioning"></i>
+                            <p>Déposez un fichier SRT/LRC ou <span class="link">parcourir</span></p>
+                            <input type="file" id="srtFile" accept=".srt,.lrc" hidden>
+                        </div>
+                        <div class="file-selected" id="srtSelected" style="display:none;">
+                            <i class="fas fa-file-alt"></i>
+                            <span id="srtFileName"></span>
+                            <button type="button" class="btn-icon" onclick="clearSRT()"><i class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- pochette -->
+                    <div class="form-group">
+                        <label>Pochette d'album</label>
+                        <div class="file-drop file-drop-sm" id="coverDropZone">
+                            <i class="fas fa-image"></i>
+                            <p>Déposez une image ou <span class="link">parcourir</span></p>
+                            <input type="file" id="coverFile" accept="image/*" hidden>
+                        </div>
+                        <div class="file-selected" id="coverSelected" style="display:none;">
+                            <i class="fas fa-image"></i>
+                            <span id="coverFileName"></span>
+                            <button type="button" class="btn-icon" onclick="clearCover()"><i class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Options de traitement</label>
+                        <div class="checkbox-group">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="autoSeparate" checked>
+                                <span>Separer automatiquement voix/instrumental apres l'import (Demucs)</span>
+                            </label>
+                        </div>
+                        <div class="checkbox-group">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="autoTranscribe">
+                                <span>Transcrire automatiquement les paroles (Whisper) — seulement si pas de fichier de paroles fourni</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-accent btn-lg" id="submitBtn" disabled>
+                            <i class="fas fa-cloud-upload-alt"></i> Importer la chanson
+                        </button>
+                    </div>
+                </form>
+
+                <div class="upload-progress" id="uploadProgress" style="display:none;">
+                    <div class="progress-bar-container">
+                        <div class="progress-bar-fill" id="progressFill"></div>
+                    </div>
+                    <p id="progressText">Import en cours...</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+        let audioFileData = null;
+        let srtFileData = null;
+        let coverFileData = null;
+
+        // drop zones setup
+        var audioDropZone = document.getElementById('audioDropZone');
+        var audioInput = document.getElementById('audioFile');
+        audioDropZone.addEventListener('click', () => audioInput.click());
+        audioDropZone.addEventListener('dragover', e => { e.preventDefault(); audioDropZone.classList.add('drag-over'); });
+        audioDropZone.addEventListener('dragleave', () => audioDropZone.classList.remove('drag-over'));
+        audioDropZone.addEventListener('drop', e => { e.preventDefault(); audioDropZone.classList.remove('drag-over'); if (e.dataTransfer.files[0]) setAudio(e.dataTransfer.files[0]); });
+        audioInput.addEventListener('change', e => { if (e.target.files[0]) setAudio(e.target.files[0]); });
+
+        var srtDropZone = document.getElementById('srtDropZone');
+        var srtInput = document.getElementById('srtFile');
+        srtDropZone.addEventListener('click', () => srtInput.click());
+        srtDropZone.addEventListener('dragover', e => { e.preventDefault(); srtDropZone.classList.add('drag-over'); });
+        srtDropZone.addEventListener('dragleave', () => srtDropZone.classList.remove('drag-over'));
+        srtDropZone.addEventListener('drop', e => { e.preventDefault(); srtDropZone.classList.remove('drag-over'); if (e.dataTransfer.files[0]) setSRT(e.dataTransfer.files[0]); });
+        srtInput.addEventListener('change', e => { if (e.target.files[0]) setSRT(e.target.files[0]); });
+
+        var coverDropZone = document.getElementById('coverDropZone');
+        var coverInput = document.getElementById('coverFile');
+        coverDropZone.addEventListener('click', () => coverInput.click());
+        coverDropZone.addEventListener('dragover', e => { e.preventDefault(); coverDropZone.classList.add('drag-over'); });
+        coverDropZone.addEventListener('dragleave', () => coverDropZone.classList.remove('drag-over'));
+        coverDropZone.addEventListener('drop', e => { e.preventDefault(); coverDropZone.classList.remove('drag-over'); if (e.dataTransfer.files[0]) setCover(e.dataTransfer.files[0]); });
+        coverInput.addEventListener('change', e => { if (e.target.files[0]) setCover(e.target.files[0]); });
+
+        function setAudio(file) {
+            audioFileData = file;
+            document.getElementById('audioFileName').textContent = file.name;
+            document.getElementById('audioSelected').style.display = 'flex';
+            audioDropZone.style.display = 'none';
+            document.getElementById('songTitle').value = file.name.replace(/\.[^/.]+$/, '');
+            document.getElementById('submitBtn').disabled = false;
+        }
+        function clearAudio() {
+            audioFileData = null;
+            audioInput.value = '';
+            document.getElementById('audioSelected').style.display = 'none';
+            audioDropZone.style.display = '';
+            document.getElementById('songTitle').value = '';
+            document.getElementById('submitBtn').disabled = true;
+        }
+        function setSRT(file) {
+            srtFileData = file;
+            document.getElementById('srtFileName').textContent = file.name;
+            document.getElementById('srtSelected').style.display = 'flex';
+            srtDropZone.style.display = 'none';
+        }
+        function clearSRT() {
+            srtFileData = null;
+            srtInput.value = '';
+            document.getElementById('srtSelected').style.display = 'none';
+            srtDropZone.style.display = '';
+        }
+        function setCover(file) {
+            coverFileData = file;
+            document.getElementById('coverFileName').textContent = file.name;
+            document.getElementById('coverSelected').style.display = 'flex';
+            coverDropZone.style.display = 'none';
+        }
+        function clearCover() {
+            coverFileData = null;
+            coverInput.value = '';
+            document.getElementById('coverSelected').style.display = 'none';
+            coverDropZone.style.display = '';
+        }
+
+        // soumission du formulaire
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!audioFileData) return;
+
+            var fd = new FormData();
+            fd.append('file', audioFileData);
+            fd.append('artist', document.getElementById('artistName').value || 'Artiste inconnu');
+            if (srtFileData) fd.append('lyrics_file', srtFileData);
+            if (coverFileData) fd.append('cover_file', coverFileData);
+            fd.append('_csrf_token', csrfToken);
+
+            var progress = document.getElementById('uploadProgress');
+            var progressText = document.getElementById('progressText');
+            var progressFill = document.getElementById('progressFill');
+
+            progress.style.display = 'block';
+            document.getElementById('submitBtn').disabled = true;
+            progressFill.style.width = '30%';
+            progressText.textContent = 'Import de la chanson...';
+
+            try {
+                const resp = await fetch('/api/upload', { method: 'POST', body: fd });
+                const data = await resp.json();
+
+                if (!resp.ok) throw new Error(data.error);
+
+                progressFill.style.width = '50%';
+                progressText.textContent = 'Chanson importée !';
+
+                var jobIds = [];
+
+                // separation si cochée
+                if (document.getElementById('autoSeparate').checked) {
+                    progressText.textContent = 'Séparation audio lancée (traitement en arrière-plan)...';
+                    let sepResp = await fetch(`/api/separate/${data.song_id}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                        body: JSON.stringify({})
+                    });
+                    if (sepResp.ok) {
+                        let sepData = await sepResp.json();
+                        jobIds.push({ id: sepData.job_id, label: 'Séparation' });
+                    }
+                }
+
+                // transcription si cochée et pas de fichier paroles
+                if (document.getElementById('autoTranscribe').checked && !srtFileData) {
+                    progressText.textContent = 'Transcription lancée (traitement en arrière-plan)...';
+                    fetch(`/api/transcribe/${data.song_id}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                        body: JSON.stringify({ model: 'base' })
+                    }).then(r => r.json()).then(transData => {
+                        jobIds.push({ id: transData.job_id, label: 'Transcription' });
+                    }).catch(() => {});
+                    // petit délai pour laisser le push se faire
+                    await new Promise(r => setTimeout(r, 500));
+                }
+
+                if (jobIds.length) {
+                    progressFill.style.width = '60%';
+                    progressText.textContent = jobIds.length + ' job(s) en cours — suivi en temps réel...';
+
+                    await new Promise((resolve) => {
+                        const checkAll = async () => {
+                            let allDone = true;
+                            let totalProgress = 50;
+                            for (const job of jobIds) {
+                                try {
+                                    var r = await fetch(`/api/admin/jobs/${job.id}`);
+                                    var j = await r.json();
+                                    if (j.status === 'finished') {
+                                        job.done = true;
+                                    } else if (j.status === 'failed') {
+                                        job.done = true;
+                                        job.error = true;
+                                    } else {
+                                        allDone = false;
+                                        totalProgress += (j.progress || 0) * (40 / jobIds.length / 100);
+                                    }
+                                    if (job.done && !job.error) totalProgress += 40 / jobIds.length;
+                                } catch { allDone = false; }
+                            }
+                            progressFill.style.width = Math.min(95, totalProgress) + '%';
+                            var running = jobIds.filter(j => !j.done).map(j => j.label).join(', ');
+                            if (running) progressText.textContent = 'En cours : ' + running + '...';
+                            if (allDone) resolve();
+                            else setTimeout(checkAll, 2500);
+                        };
+                        checkAll();
+                    });
+
+                    var failures = jobIds.filter(j => j.error);
+                    if (failures.length) {
+                        progressText.textContent = failures.map(j => j.label).join(', ') + ' échoué(s). Relancez depuis le tableau de bord.';
+                        await new Promise(r => setTimeout(r, 2000));
+                    }
+                }
+
+                progressFill.style.width = '100%';
+                progressText.textContent = 'Terminé ! Redirection...';
+                setTimeout(() => { window.location.href = '/admin'; }, 1000);
+
+            } catch (err) {
+                progressText.textContent = 'Erreur : ' + err.message;
+                progressFill.style.background = '#e91429';
+                document.getElementById('submitBtn').disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

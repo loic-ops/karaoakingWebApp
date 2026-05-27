@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Admin - KaraoKing</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/all.min.css') }}">
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <i class="fas fa-music"></i>
+                <span>KaraoKing Admin</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/admin" class="nav-item active">
+                    <i class="fas fa-th-large"></i> Tableau de bord
+                </a>
+                <a href="/admin/upload" class="nav-item">
+                    <i class="fas fa-cloud-upload-alt"></i> Importer
+                </a>
+                <a href="/admin/catalogue" class="nav-item">
+                    <i class="fas fa-folder-tree"></i> Catalogue
+                </a>
+                <a href="/admin/analytics" class="nav-item">
+                    <i class="fas fa-chart-line"></i> Analytics
+                </a>
+                <a href="/admin/ads" class="nav-item">
+                    <i class="fas fa-ad"></i> Pubs Globales
+                </a>
+                <a href="/admin/alerts" class="nav-item">
+                    <i class="fas fa-bell"></i> Alertes
+                </a>
+                {% if current_admin_role == 'superadmin' %}
+                <a href="/admin/users" class="nav-item">
+                    <i class="fas fa-users-cog"></i> Gestion utilisateurs
+                </a>
+                {% endif %}
+                <a href="#" class="nav-item" onclick="openChangePwdModal(); return false;">
+                    <i class="fas fa-key"></i> Mot de passe
+                </a>
+                <a href="/admin/logout" class="nav-item nav-logout">
+                    <i class="fas fa-sign-out-alt"></i> Déconnexion
+                </a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <!-- stats -->
+            <div class="dashboard-stats" id="dashboardStats">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-music"></i></div>
+                    <div><div class="stat-value" id="statTotal">0</div><div class="stat-label">Chansons</div></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background:#e8f5e9;color:#2e7d32;"><i class="fas fa-microphone-alt"></i></div>
+                    <div><div class="stat-value" id="statKaraoke">0</div><div class="stat-label">Pret karaoke</div></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background:#fff3e0;color:#e65100;"><i class="fas fa-cog"></i></div>
+                    <div><div class="stat-value" id="statNeedsWork">0</div><div class="stat-label">A traiter</div></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background:#fce4ec;color:#c62828;"><i class="fas fa-bell"></i></div>
+                    <div><div class="stat-value" id="statAlerts">-</div><div class="stat-label">Alertes</div></div>
+                </div>
+            </div>
+
+            <!-- recherche YT -->
+            <div class="yt-quick-section">
+                <div class="yt-quick-header">
+                    <h2><i class="fab fa-youtube" style="color:#e91429;"></i> Recherche YouTube rapide</h2>
+                    <span class="yt-quick-hint">Recherchez et importez directement depuis YouTube</span>
+                </div>
+                <div class="yt-quick-bar">
+                    <input type="text" id="ytQuickSearch" class="yt-quick-input" placeholder="Artiste, titre de chanson...">
+                    <button class="btn btn-accent" id="ytQuickSearchBtn"><i class="fas fa-search"></i> Rechercher</button>
+                </div>
+                <div id="ytQuickResults" class="yt-quick-results"></div>
+            </div>
+
+            <!-- bibliotheque -->
+            <header class="admin-header">
+                <div style="display:flex;align-items:center;gap:16px;">
+                    <h2>Bibliotheque</h2>
+                    <div class="search-box" style="position:relative;">
+                        <i class="fas fa-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:13px;"></i>
+                        <input type="text" id="songSearchInput" class="form-input" placeholder="Rechercher une chanson..." style="padding-left:32px;width:260px;height:36px;font-size:13px;">
+                    </div>
+                </div>
+                <div class="admin-header-actions">
+                    <div class="filter-chips" id="filterChips">
+                        <button class="filter-chip active" data-filter="all">Toutes</button>
+                        <button class="filter-chip" data-filter="youtube">
+                            <i class="fab fa-youtube"></i> YouTube <span class="chip-count" id="ytCount">0</span>
+                        </button>
+                        <button class="filter-chip" data-filter="needs-processing">
+                            <i class="fas fa-cog"></i> A traiter <span class="chip-count" id="needsCount">0</span>
+                        </button>
+                        <button class="filter-chip" data-filter="ready">
+                            <i class="fas fa-check-circle"></i> Pret
+                        </button>
+                        <button class="filter-chip" data-filter="has-lyrics">
+                            <i class="fas fa-align-left"></i> Transcrit
+                        </button>
+                        <button class="filter-chip" data-filter="has-instrumental">
+                            <i class="fas fa-cut"></i> Separe
+                        </button>
+                    </div>
+                    <a href="/admin/upload" class="btn btn-accent">
+                        <i class="fas fa-plus"></i> Importer MP3
+                    </a>
+                </div>
+            </header>
+
+            <!-- barre actions batch (cachée par défaut) -->
+            <div id="batchBar" style="display:none;padding:8px 16px;background:var(--accent);color:#fff;border-radius:var(--radius);margin-bottom:12px;align-items:center;gap:12px;">
+                <span><strong id="batchCount">0</strong> chanson(s) sélectionnée(s)</span>
+                <button class="btn btn-sm" style="background:#fff;color:var(--accent);border:none;" onclick="batchTranscribe()"><i class="fas fa-robot"></i> Transcrire</button>
+                <button class="btn btn-sm" style="background:#fff;color:var(--accent);border:none;" onclick="batchSeparate()"><i class="fas fa-cut"></i> Séparer</button>
+                <button class="btn btn-sm" style="background:#fff;color:var(--accent);border:none;" onclick="batchTranscribeAndSeparate()"><i class="fas fa-magic"></i> Transcrire + Séparer</button>
+                <button class="btn btn-sm" style="background:rgba(255,255,255,0.3);color:#fff;border:none;margin-left:auto;" onclick="clearSelection()"><i class="fas fa-times"></i> Annuler</button>
+            </div>
+
+            <div class="songs-table-wrapper">
+                <table class="songs-table" id="songsTable">
+                    <thead>
+                        <tr>
+                            <th style="width:36px;"><input type="checkbox" id="selectAllSongs" title="Tout sélectionner"></th>
+                            <th style="width:36px;">#</th>
+                            <th>Titre</th>
+                            <th>Artiste</th>
+                            <th style="width:80px;">Statut</th>
+                            <th style="width:70px;">Paroles</th>
+                            <th style="width:70px;">Instru.</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="songsBody">
+                        <tr>
+                            <td colspan="8" class="empty-state">
+                                <i class="fas fa-music"></i>
+                                <p>Aucune chanson. Importez ou recherchez sur YouTube !</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <!-- pagination -->
+            <div id="paginationControls" style="display:flex;justify-content:center;align-items:center;gap:8px;padding:16px 0;"></div>
+        </main>
+    </div>
+
+    <!-- modal changement mot de passe -->
+    <div class="modal-overlay" id="changePwdModal" style="display:none;">
+        <div class="modal" style="max-width:420px;">
+            <div class="modal-header">
+                <h3>Changer le mot de passe</h3>
+                <button class="btn-icon" onclick="closeChangePwdModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="cpCurrent">Mot de passe actuel</label>
+                    <div style="position:relative;">
+                        <input type="password" id="cpCurrent" class="form-input" style="padding-right:44px;" autocomplete="current-password">
+                        <button type="button" tabindex="-1" onclick="toggleCpField('cpCurrent')"
+                                style="position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer; padding:4px;">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="cpNew">Nouveau mot de passe</label>
+                    <div style="position:relative;">
+                        <input type="password" id="cpNew" class="form-input" style="padding-right:44px;" autocomplete="new-password" minlength="8" placeholder="8 caracteres minimum">
+                        <button type="button" tabindex="-1" onclick="toggleCpField('cpNew')"
+                                style="position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer; padding:4px;">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="cpConfirm">Confirmer le nouveau mot de passe</label>
+                    <div style="position:relative;">
+                        <input type="password" id="cpConfirm" class="form-input" style="padding-right:44px;" autocomplete="new-password" minlength="8">
+                        <button type="button" tabindex="-1" onclick="toggleCpField('cpConfirm')"
+                                style="position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer; padding:4px;">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <p id="cpError" style="color:var(--danger); font-size:13px; display:none;"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline-light" onclick="closeChangePwdModal()">Annuler</button>
+                <button class="btn btn-accent" id="cpSubmit" onclick="submitChangePwd()">
+                    <i class="fas fa-check"></i> Enregistrer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- modal edition -->
+    <div class="modal-overlay" id="editModal" style="display:none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Modifier la chanson</h3>
+                <button class="btn-icon" onclick="closeEditModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editSongId">
+                <div class="form-group">
+                    <label>Titre</label>
+                    <input type="text" id="editTitle" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label>Artiste</label>
+                    <input type="text" id="editArtist" class="form-input">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Genre</label>
+                        <select id="editGenreId" class="form-input"><option value="">— Aucun —</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Décalage paroles (s)</label>
+                        <input type="number" step="0.1" id="editLyricsOffset" class="form-input" value="0" placeholder="ex: 0.5 ou -0.3">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Bandeau / Pub (texte affiché sur le player)</label>
+                    <input type="text" id="editBannerText" class="form-input" placeholder="Ex: Écoutez le nouvel album disponible maintenant !">
+                </div>
+                <div class="form-group">
+                    <label>Couverture (JPG, PNG, WebP)</label>
+                    <div class="file-input-row">
+                        <input type="file" id="editCoverFile" accept=".jpg,.jpeg,.png,.webp">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Remplacer les paroles (SRT ou LRC)</label>
+                    <div class="file-input-row">
+                        <input type="file" id="editLyricsFile" accept=".srt,.lrc">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline-light" onclick="closeEditModal()">Annuler</button>
+                <button class="btn btn-accent" onclick="saveEdit()">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- editeur paroles -->
+    <div class="modal-overlay" id="lyricsEditorModal" style="display:none;">
+        <div class="modal modal-lyrics-editor">
+            <div class="modal-header">
+                <h3><i class="fas fa-align-left"></i> Editeur de paroles</h3>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <span class="lyrics-song-title" id="lyricsEditorTitle"></span>
+                    <button class="btn-icon" onclick="closeLyricsEditor()"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+            <div class="modal-body lyrics-editor-body">
+                <input type="hidden" id="lyricsEditorSongId">
+
+                <div class="lyrics-audio-controls">
+                    <audio id="lyricsAudioPreview" preload="none"></audio>
+                    <div class="lyrics-audio-bar">
+                        <button class="btn-sm btn-outline" id="lyricsPlayPauseBtn" onclick="lyricsTogglePlayPause()">
+                            <i class="fas fa-play"></i>
+                        </button>
+                        <span class="lyrics-audio-time" id="lyricsAudioTime">00:00 / 00:00</span>
+                        <input type="range" class="lyrics-audio-seek" id="lyricsAudioSeek" min="0" max="100" value="0" step="0.1">
+                    </div>
+                </div>
+
+                <div class="lyrics-table-wrapper">
+                    <table class="lyrics-table" id="lyricsTable">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Debut</th>
+                                <th>Fin</th>
+                                <th>Texte</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="lyricsTableBody">
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="lyrics-editor-actions-bottom">
+                    <button class="btn-sm btn-outline" onclick="lyricsAddRow()"><i class="fas fa-plus"></i> Ajouter une ligne</button>
+                    <button class="btn-sm btn-outline" onclick="lyricsSetTimeFromWaveform()" title="Definir le temps de debut de la ligne selectionnee a la position actuelle"><i class="fas fa-crosshairs"></i> Marquer debut</button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline-light" onclick="closeLyricsEditor()">Annuler</button>
+                <button class="btn btn-accent" onclick="saveLyricsEditor()"><i class="fas fa-save"></i> Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+        function escapeAttr(str) {
+            if (!str) return '';
+            return str.replace(/&/g,'&amp;').replace(/'/g,'&#39;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        }
+
+        async function loadSongs() {
+            try {
+                var resp = await fetch('/api/songs');
+                var songs = await resp.json();
+                var tbody = document.getElementById('songsBody');
+
+                // maj stats
+                var karaoke = songs.filter(s => s.has_instrumental && s.has_lyrics);
+                var needsProcessing = songs.filter(s => !s.has_instrumental || !s.has_lyrics);
+                var ytSongs = songs.filter(s => s.status === 'youtube');
+                document.getElementById('statTotal').textContent = songs.length;
+                document.getElementById('statKaraoke').textContent = karaoke.length;
+                document.getElementById('statNeedsWork').textContent = needsProcessing.length;
+
+                // alertes count (fire and forget)
+                fetch('/api/admin/alerts').then(r => r.json()).then(alerts => {
+                    if (Array.isArray(alerts)) {
+                        var nb = alerts.filter(a => a.status === 'untreated').length;
+                        document.getElementById('statAlerts').textContent = nb || '0';
+                    }
+                }).catch(() => {});
+
+                if (!songs.length) {
+                    tbody.innerHTML = `
+                        <tr><td colspan="8" class="empty-state">
+                            <i class="fas fa-music"></i>
+                            <p>Aucune chanson. Importez ou recherchez sur YouTube !</p>
+                        </td></tr>`;
+                    document.getElementById('paginationControls').innerHTML = '';
+                    return;
+                }
+
+                if (document.getElementById('ytCount')) document.getElementById('ytCount').textContent = ytSongs.length;
+                if (document.getElementById('needsCount')) document.getElementById('needsCount').textContent = needsProcessing.length;
+
+                window._adminSongs = songs;
+                window._filteredSongs = songs;
+                window._currentPage = window._currentPage || 1;
+                window._songsPerPage = 50;
+
+                renderSongsPage();
+            } catch (err) {}
+        }
+
+        function statusBadge(song) {
+            if (song.has_instrumental && song.has_lyrics) return '<span class="badge badge-ok"><i class="fas fa-check-circle"></i> Pret</span>';
+            if (song.status === 'separated') return '<span class="badge badge-info"><i class="fas fa-cut"></i> Separe</span>';
+            if (song.status === 'youtube') return '<span class="badge badge-yt"><i class="fab fa-youtube"></i> YT</span>';
+            return '<span class="badge badge-warning"><i class="fas fa-clock"></i> Brouillon</span>';
+        }
+
+        function renderSongsPage() {
+            var songs = window._filteredSongs || [];
+            var page = window._currentPage || 1;
+            var perPage = window._songsPerPage;
+            var totalPages = Math.ceil(songs.length / perPage) || 1;
+            if (page > totalPages) page = totalPages;
+            window._currentPage = page;
+
+            var start = (page - 1) * perPage;
+            var pageSongs = songs.slice(start, start + perPage);
+            var tbody = document.getElementById('songsBody');
+
+            tbody.innerHTML = pageSongs.map((song, i) => `
+                    <tr data-song-id="${escapeAttr(song.id)}" data-status="${escapeAttr(song.status || 'uploaded')}" data-has-instrumental="${song.has_instrumental}" data-has-lyrics="${song.has_lyrics}">
+                        <td><input type="checkbox" class="song-checkbox" data-id="${escapeAttr(song.id)}"></td>
+                        <td>${start + i + 1}</td>
+                        <td class="song-title-cell">
+                            <div class="song-title" title="${escapeAttr(song.title)}">${escapeHtml(formatTitle(song.title))}</div>
+                        </td>
+                        <td>${escapeHtml(song.artist || 'Inconnu')}</td>
+                        <td>${statusBadge(song)}</td>
+                        <td>
+                            <span class="badge ${song.has_lyrics ? 'badge-ok' : 'badge-no'}">
+                                ${song.has_lyrics ? '<i class="fas fa-check"></i>' : '<i class="fas fa-times"></i>'}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge ${song.has_instrumental ? 'badge-ok' : 'badge-no'}">
+                                ${song.has_instrumental ? '<i class="fas fa-check"></i>' : '<i class="fas fa-times"></i>'}
+                            </span>
+                        </td>
+                        <td class="actions-cell">
+                            <button class="btn-sm btn-outline" data-action="edit" data-id="${escapeAttr(song.id)}" data-title="${escapeAttr(song.title)}" data-artist="${escapeAttr(song.artist || '')}"><i class="fas fa-pen"></i> Modifier</button>
+                            ${song.has_lyrics ? `<button class="btn-sm btn-outline btn-lyrics-edit" data-action="lyrics-edit" data-id="${escapeAttr(song.id)}"><i class="fas fa-align-left"></i> Paroles</button>` : `<button class="btn-sm btn-outline" data-action="lyrics-upload" data-id="${escapeAttr(song.id)}"><i class="fas fa-file-alt"></i> Paroles</button>`}
+                            <button class="btn-sm btn-outline" id="transBtn-${escapeAttr(song.id)}" data-action="transcribe" data-id="${escapeAttr(song.id)}"><i class="fas fa-robot"></i> ${song.has_lyrics ? 'Re-transcrire' : 'Transcrire'}</button>
+                            <button class="btn-sm btn-outline ${song.has_instrumental ? 'btn-reseparate' : ''}" id="sepBtn-${escapeAttr(song.id)}" data-action="separate" data-id="${escapeAttr(song.id)}"><i class="fas fa-cut"></i> ${song.has_instrumental ? 'Re-séparer' : 'Séparer'}</button>
+                            <div class="dropdown" style="position:relative;display:inline-block;">
+                                <button class="btn-sm btn-outline" data-action="download-menu" data-id="${escapeAttr(song.id)}"><i class="fas fa-download"></i></button>
+                                <div class="dropdown-menu" id="dlMenu-${escapeAttr(song.id)}">
+                                    <a href="/api/download/${encodeURIComponent(song.id)}/original" class="dropdown-item"><i class="fas fa-music"></i> Original</a>
+                                    ${song.has_instrumental ? `<a href="/api/download/${encodeURIComponent(song.id)}/instrumental" class="dropdown-item"><i class="fas fa-guitar"></i> Instrumental</a>
+                                    <a href="/api/download/${encodeURIComponent(song.id)}/vocals" class="dropdown-item"><i class="fas fa-microphone"></i> Vocals</a>` : ''}
+                                    ${song.has_lyrics ? `<a href="/api/download/${encodeURIComponent(song.id)}/lyrics" class="dropdown-item"><i class="fas fa-file-alt"></i> Paroles</a>` : ''}
+                                </div>
+                            </div>
+                            <button class="btn-sm btn-danger" data-action="delete" data-id="${escapeAttr(song.id)}"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+
+                // bind actions
+                tbody.querySelectorAll('[data-action]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        var action = btn.dataset.action;
+                        var id = btn.dataset.id;
+                        if (action === 'edit') openEditModal(id, btn.dataset.title, btn.dataset.artist);
+                        else if (action === 'lyrics-edit') openLyricsEditor(id);
+                        else if (action === 'lyrics-upload') uploadLyrics(id);
+                        else if (action === 'transcribe') transcribeSong(id);
+                        else if (action === 'separate') separateAudio(id);
+                        else if (action === 'download-menu') toggleDownloadMenu(id);
+                        else if (action === 'delete') deleteSong(id);
+                    });
+                });
+
+                // bind checkboxes
+                tbody.querySelectorAll('.song-checkbox').forEach(cb => {
+                    cb.addEventListener('change', updateBatchBar);
+                });
+
+                // pagination
+                renderPagination(songs.length, page, totalPages);
+        }
+
+        // edit modal
+        var _genresCache = [];
+
+        async function loadGenresIntoSelect() {
+            try {
+                var r = await fetch('/api/admin/genres');
+                _genresCache = await r.json();
+                var sel = document.getElementById('editGenreId');
+                sel.innerHTML = '<option value="">— Aucun —</option>' + _genresCache.map(g =>
+                    '<option value="' + g.id + '">' + g.emoji + ' ' + escapeAttr(g.name) + '</option>'
+                ).join('');
+            } catch {}
+        }
+
+        async function openEditModal(id, title, artist) {
+            var song = (window._adminSongs || []).find(s => s.id === id) || {};
+            await loadGenresIntoSelect();
+            document.getElementById('editSongId').value = id;
+            document.getElementById('editTitle').value = title;
+            document.getElementById('editArtist').value = artist;
+            document.getElementById('editGenreId').value = song.genre_id || '';
+            document.getElementById('editLyricsOffset').value = song.lyrics_offset || 0;
+            document.getElementById('editBannerText').value = song.banner_text || '';
+            document.getElementById('editLyricsFile').value = '';
+            document.getElementById('editCoverFile').value = '';
+            document.getElementById('editModal').style.display = 'flex';
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+
+        async function saveEdit() {
+            var id = document.getElementById('editSongId').value;
+            var title = document.getElementById('editTitle').value;
+            var artist = document.getElementById('editArtist').value;
+            var genreId = document.getElementById('editGenreId').value;
+            var lyricsOffset = parseFloat(document.getElementById('editLyricsOffset').value) || 0;
+            var bannerText = document.getElementById('editBannerText').value.trim();
+            var lyricsFile = document.getElementById('editLyricsFile').files[0];
+            var coverFile = document.getElementById('editCoverFile').files[0];
+
+            if (!csrfToken) { alert('Erreur: token de securite manquant. Rechargez la page.'); return; }
+
+            try {
+                var resp = await fetch('/api/songs/' + id, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                    body: JSON.stringify({
+                        title, artist,
+                        genre_id: genreId ? parseInt(genreId) : null,
+                        lyrics_offset: lyricsOffset,
+                        banner_text: bannerText || null
+                    })
+                });
+
+                if (!resp.ok) {
+                    var data = await resp.json();
+                    alert('Erreur: ' + (data.error || 'Modification echouee'));
+                    return;
+                }
+
+                // upload cover si fournie
+                if (coverFile) {
+                    var cfd = new FormData();
+                    cfd.append('cover_file', coverFile);
+                    cfd.append('_csrf_token', csrfToken);
+                    var cResp = await fetch('/api/upload-cover/' + id, { method: 'POST', body: cfd });
+                    if (!cResp.ok) {
+                        cResp.json().then(d => alert('Erreur couverture: ' + (d.error || 'Upload echoue')));
+                    }
+                }
+
+                // upload paroles si fournies
+                if (lyricsFile) {
+                    var fd = new FormData();
+                    fd.append('lyrics_file', lyricsFile);
+                    fd.append('_csrf_token', csrfToken);
+                    fetch('/api/upload-lyrics/' + id, { method: 'POST', body: fd }).then(lResp => {
+                        if (!lResp.ok) lResp.json().then(d => alert('Erreur paroles: ' + (d.error || 'Upload echoue')));
+                    });
+                }
+
+                closeEditModal();
+                loadSongs();
+            } catch (err) {
+                alert('Erreur: ' + err.message);
+            }
+        }
+
+        // job polling
+        async function pollJob(jobId, btn, label, onDone) {
+            const poll = async () => {
+                try {
+                    var resp = await fetch('/api/admin/jobs/' + jobId);
+                    var job = await resp.json();
+                    if (job.status === 'finished') {
+                        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check"></i> ' + label + ' OK'; btn.classList.remove('btn-processing'); }
+                        if (onDone) onDone(job);
+                        loadSongs();
+                        return;
+                    } else if (job.status === 'failed') {
+                        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-times"></i> Échec'; btn.classList.remove('btn-processing'); }
+                        alert('Erreur: ' + (job.error || 'Job échoué').slice(0, 300));
+                        return;
+                    }
+                    if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + (job.progress || 0) + '%';
+                    setTimeout(poll, 2000);
+                } catch { setTimeout(poll, 3000); }
+            };
+            poll();
+        }
+
+        async function separateAudio(songId) {
+            if (!confirm('Lancer la séparation audio avec Demucs ? Cela peut prendre plusieurs minutes.')) return;
+
+            var btn = document.getElementById('sepBtn-' + songId);
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> En file...';
+                btn.classList.add('btn-processing');
+            }
+
+            try {
+                var resp = await fetch('/api/separate/' + songId, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                    body: JSON.stringify({})
+                });
+                var data = await resp.json();
+                if (!resp.ok) { alert(data.error); if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-cut"></i> Séparer'; btn.classList.remove('btn-processing'); } return; }
+                pollJob(data.job_id, btn, 'Séparé');
+            } catch (err) {
+                alert('Error: ' + err.message);
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-cut"></i> Séparer'; btn.classList.remove('btn-processing'); }
+            }
+        }
+
+        function toggleDownloadMenu(songId) {
+            document.querySelectorAll('.dropdown-menu.show').forEach(m => {
+                if (m.id !== 'dlMenu-' + songId) m.classList.remove('show');
+            });
+            document.getElementById('dlMenu-' + songId).classList.toggle('show');
+        }
+
+        // fermer dropdown quand on clique ailleurs
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.dropdown')) {
+                document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+            }
+        });
+
+        async function transcribeSong(songId) {
+            if (!confirm('Lancer la transcription Whisper ? Cela peut prendre quelques minutes selon la durée de la chanson.')) return;
+
+            var btn = document.getElementById('transBtn-' + songId);
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> En file...';
+                btn.classList.add('btn-processing');
+            }
+
+            try {
+                var resp = await fetch('/api/transcribe/' + songId, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                    body: JSON.stringify({ model: 'base' })
+                });
+                var data = await resp.json();
+                if (!resp.ok) { alert(data.error); if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-robot"></i> Transcrire'; btn.classList.remove('btn-processing'); } return; }
+                pollJob(data.job_id, btn, 'Transcrit');
+            } catch (err) {
+                alert('Erreur: ' + err.message);
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-robot"></i> Transcrire'; btn.classList.remove('btn-processing'); }
+            }
+        }
+
+        function uploadLyrics(songId) {
+            var input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.srt,.lrc';
+            input.onchange = async (e) => {
+                var file = e.target.files[0];
+                if (!file) return;
+                var fd = new FormData();
+                fd.append('lyrics_file', file);
+                fd.append('_csrf_token', csrfToken);
+                try {
+                    var resp = await fetch('/api/upload-lyrics/' + songId, { method: 'POST', body: fd });
+                    var data = await resp.json();
+                    alert(resp.ok ? 'Paroles importées !' : data.error);
+                    loadSongs();
+                } catch (err) {
+                    alert('Error: ' + err.message);
+                }
+            };
+            input.click();
+        }
+
+        function deleteSong(songId) {
+            if (!confirm('Supprimer cette chanson définitivement ?')) return;
+            fetch('/api/songs/' + songId, { method: 'DELETE', headers: { 'X-CSRF-Token': csrfToken } })
+                .then(resp => resp.json().then(data => {
+                    alert(resp.ok ? 'Chanson supprimée.' : data.error);
+                    loadSongs();
+                }))
+                .catch(err => alert('Error: ' + err.message));
+        }
+
+        // lyrics editor
+        var lyricsSegments = [];
+        var selectedLyricsRow = -1;
+
+        async function openLyricsEditor(songId) {
+            document.getElementById('lyricsEditorSongId').value = songId;
+
+            var song = (window._adminSongs || []).find(s => s.id === songId);
+            document.getElementById('lyricsEditorTitle').textContent = song ? formatTitle(song.title) : '';
+            document.getElementById('lyricsPlayPauseBtn').innerHTML = '<i class="fas fa-play"></i>';
+
+            var audio = document.getElementById('lyricsAudioPreview');
+            var audioUrl = '/api/audio/' + songId + '/original';
+            if (song && song.has_vocals) audioUrl = '/api/audio/' + songId + '/vocals';
+            audio.src = audioUrl;
+            audio.currentTime = 0;
+            audio.pause();
+
+            audio.ontimeupdate = () => {
+                var seek = document.getElementById('lyricsAudioSeek');
+                if (audio.duration) seek.value = (audio.currentTime / audio.duration) * 100;
+                document.getElementById('lyricsAudioTime').textContent =
+                    formatTime(audio.currentTime) + ' / ' + formatTime(audio.duration || 0);
+                highlightCurrentRow(audio.currentTime);
+            };
+
+            document.getElementById('lyricsAudioSeek').oninput = function(e) {
+                if (audio.duration) audio.currentTime = (e.target.value / 100) * audio.duration;
+            };
+
+            // charger les paroles
+            try {
+                var resp = await fetch('/api/lyrics/' + songId);
+                var data = await resp.json();
+                if (data.segments && data.segments.length) {
+                    lyricsSegments = data.segments.map((seg, i, arr) => ({
+                        time: seg.time,
+                        end_time: seg.end_time || (arr[i+1] ? arr[i+1].time : seg.time + 3),
+                        text: seg.text
+                    }));
+                } else if (data.lrc) {
+                    // parse LRC
+                    lyricsSegments = [];
+                    var lines = data.lrc.split('\n');
+                    for (var k = 0; k < lines.length; k++) {
+                        var m = lines[k].match(/\[(\d+):(\d+)\.(\d+)\](.*)/);
+                        if (m) {
+                            lyricsSegments.push({
+                                time: parseInt(m[1])*60 + parseInt(m[2]) + parseInt(m[3])/100,
+                                end_time: 0,
+                                text: m[4].trim()
+                            });
+                        }
+                    }
+                    // calculer end_time d'apres la ligne suivante
+                    for (var i = 0; i < lyricsSegments.length; i++) {
+                        lyricsSegments[i].end_time = (i < lyricsSegments.length - 1)
+                            ? lyricsSegments[i+1].time
+                            : lyricsSegments[i].time + 3;
+                    }
+                } else {
+                    lyricsSegments = [];
+                }
+            } catch (err) {
+                lyricsSegments = [];
+            }
+
+            selectedLyricsRow = -1;
+            renderLyricsTable();
+            document.getElementById('lyricsEditorModal').style.display = 'flex';
+        }
+
+        function closeLyricsEditor() {
+            var audio = document.getElementById('lyricsAudioPreview');
+            audio.pause();
+            audio.src = '';
+            document.getElementById('lyricsEditorModal').style.display = 'none';
+        }
+
+        function lyricsSetTimeFromWaveform() {
+            var audio = document.getElementById('lyricsAudioPreview');
+            if (selectedLyricsRow < 0 || selectedLyricsRow >= lyricsSegments.length) return;
+            lyricsSegments[selectedLyricsRow].time = audio.currentTime;
+            renderLyricsTable();
+        }
+
+        function renderLyricsTable() {
+            var tbody = document.getElementById('lyricsTableBody');
+            if (!lyricsSegments.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="empty-state"><p>Aucune parole. Cliquez sur "Ajouter une ligne".</p></td></tr>';
+                return;
+            }
+            tbody.innerHTML = lyricsSegments.map((seg, i) => `
+                <tr data-index="${i}" class="lyrics-row ${i === selectedLyricsRow ? 'lyrics-row-selected' : ''}" ondblclick="lyricsSeekTo(${seg.time})">
+                    <td class="lyrics-row-num">${i + 1}</td>
+                    <td>
+                        <input type="text" class="lyrics-time-input" value="${formatTimestamp(seg.time)}"
+                               onchange="updateSegmentTime(${i}, 'time', this.value)" title="HH:MM:SS.mmm">
+                    </td>
+                    <td>
+                        <input type="text" class="lyrics-time-input" value="${formatTimestamp(seg.end_time)}"
+                               onchange="updateSegmentTime(${i}, 'end_time', this.value)" title="HH:MM:SS.mmm">
+                    </td>
+                    <td>
+                        <input type="text" class="lyrics-text-input" value="${escapeHtml(seg.text)}"
+                               onchange="lyricsSegments[${i}].text = this.value">
+                    </td>
+                    <td class="lyrics-row-actions">
+                        <button class="btn-icon" onclick="lyricsPlaySegment(${i})" title="Ecouter"><i class="fas fa-play-circle"></i></button>
+                        <button class="btn-icon" onclick="lyricsDeleteRow(${i})" title="Supprimer"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+
+            // selection de ligne pour "Marquer début"
+            tbody.querySelectorAll('.lyrics-row').forEach(row => {
+                row.addEventListener('click', function(e) {
+                    if (e.target.closest('input') || e.target.closest('.btn-icon')) return;
+                    selectedLyricsRow = parseInt(row.dataset.index);
+                    tbody.querySelectorAll('.lyrics-row').forEach(r => r.classList.remove('lyrics-row-selected'));
+                    row.classList.add('lyrics-row-selected');
+                });
+            });
+        }
+
+        function highlightCurrentRow(currentTime) {
+            document.querySelectorAll('.lyrics-row').forEach(row => {
+                var idx = parseInt(row.dataset.index);
+                var seg = lyricsSegments[idx];
+                if (seg && currentTime >= seg.time && currentTime <= seg.end_time) {
+                    row.classList.add('lyrics-row-active');
+                } else {
+                    row.classList.remove('lyrics-row-active');
+                }
+            });
+        }
+
+        function lyricsSeekTo(time) {
+            var audio = document.getElementById('lyricsAudioPreview');
+            audio.currentTime = time;
+            if (audio.paused) {
+                audio.play();
+                document.getElementById('lyricsPlayPauseBtn').innerHTML = '<i class="fas fa-pause"></i>';
+            }
+        }
+
+        function lyricsPlaySegment(index) {
+            var seg = lyricsSegments[index];
+            var audio = document.getElementById('lyricsAudioPreview');
+            audio.currentTime = seg.time;
+            audio.play();
+            document.getElementById('lyricsPlayPauseBtn').innerHTML = '<i class="fas fa-pause"></i>';
+
+            var stopHandler = function() {
+                if (audio.currentTime >= seg.end_time) {
+                    audio.pause();
+                    document.getElementById('lyricsPlayPauseBtn').innerHTML = '<i class="fas fa-play"></i>';
+                    audio.removeEventListener('timeupdate', stopHandler);
+                }
+            };
+            audio.addEventListener('timeupdate', stopHandler);
+        }
+
+        function lyricsTogglePlayPause() {
+            var audio = document.getElementById('lyricsAudioPreview');
+            var btn = document.getElementById('lyricsPlayPauseBtn');
+            if (audio.paused) { audio.play(); btn.innerHTML = '<i class="fas fa-pause"></i>'; }
+            else { audio.pause(); btn.innerHTML = '<i class="fas fa-play"></i>'; }
+        }
+
+        function lyricsAddRow() {
+            var lastSeg = lyricsSegments[lyricsSegments.length - 1];
+            var startTime = lastSeg ? lastSeg.end_time : 0;
+            lyricsSegments.push({ time: startTime, end_time: startTime + 3, text: '' });
+            renderLyricsTable();
+            var wrapper = document.querySelector('.lyrics-table-wrapper');
+            wrapper.scrollTop = wrapper.scrollHeight;
+        }
+
+        function lyricsDeleteRow(index) {
+            lyricsSegments.splice(index, 1);
+            renderLyricsTable();
+        }
+
+        function updateSegmentTime(index, field, value) {
+            var seconds = parseTimestamp(value);
+            if (seconds !== null) lyricsSegments[index][field] = seconds;
+        }
+
+        function formatTimestamp(seconds) {
+            var h = Math.floor(seconds / 3600);
+            var m = Math.floor((seconds % 3600) / 60);
+            var s = Math.floor(seconds % 60);
+            var ms = Math.round((seconds % 1) * 1000);
+            return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0') + '.' + String(ms).padStart(3,'0');
+        }
+
+        function parseTimestamp(str) {
+            // HH:MM:SS.mmm ou MM:SS.mmm ou SS.mmm
+            var parts = str.replace(',', '.').split(':');
+            try {
+                if (parts.length === 3) {
+                    var rest = parts[2].split('.');
+                    return parseInt(parts[0])*3600 + parseInt(parts[1])*60 + parseInt(rest[0]) + (parseInt(rest[1]||0)/1000);
+                } else if (parts.length === 2) {
+                    var rest2 = parts[1].split('.');
+                    return parseInt(parts[0])*60 + parseInt(rest2[0]) + (parseInt(rest2[1]||0)/1000);
+                }
+            } catch(e) {}
+            return null;
+        }
+
+        function formatTime(sec) {
+            if (!sec || isNaN(sec)) return '00:00';
+            return String(Math.floor(sec / 60)).padStart(2,'0') + ':' + String(Math.floor(sec % 60)).padStart(2,'0');
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        function formatTitle(str) {
+            return str.replace(/_/g, ' ').replace(/\s*-\s*/g, ' - ').replace(/\s+/g, ' ').trim();
+        }
+
+        async function saveLyricsEditor() {
+            var songId = document.getElementById('lyricsEditorSongId').value;
+            try {
+                var resp = await fetch('/api/lyrics-save/' + songId, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                    body: JSON.stringify({ segments: lyricsSegments })
+                });
+                var data = await resp.json();
+                if (resp.ok) {
+                    alert('Paroles enregistrees !');
+                    closeLyricsEditor();
+                    loadSongs();
+                } else {
+                    alert('Erreur: ' + data.error);
+                }
+            } catch (err) {
+                alert('Erreur: ' + err.message);
+            }
+        }
+
+        // --- Pagination ---
+        function renderPagination(total, page, totalPages) {
+            var el = document.getElementById('paginationControls');
+            if (totalPages <= 1) { el.innerHTML = '<span style="color:var(--text-muted);font-size:13px;">' + total + ' chanson(s)</span>'; return; }
+            var html = '<span style="color:var(--text-muted);font-size:13px;">' + total + ' chanson(s)</span><span style="margin:0 8px;">|</span>';
+            html += '<button class="btn-sm btn-outline" ' + (page <= 1 ? 'disabled' : '') + ' onclick="goToPage(' + (page-1) + ')"><i class="fas fa-chevron-left"></i></button>';
+            var startP = Math.max(1, page - 2);
+            var endP = Math.min(totalPages, page + 2);
+            for (var p = startP; p <= endP; p++) {
+                html += '<button class="btn-sm ' + (p === page ? 'btn-accent' : 'btn-outline') + '" onclick="goToPage(' + p + ')">' + p + '</button>';
+            }
+            html += '<button class="btn-sm btn-outline" ' + (page >= totalPages ? 'disabled' : '') + ' onclick="goToPage(' + (page+1) + ')"><i class="fas fa-chevron-right"></i></button>';
+            el.innerHTML = html;
+        }
+
+        function goToPage(p) {
+            window._currentPage = p;
+            renderSongsPage();
+            document.querySelector('.songs-table-wrapper').scrollTop = 0;
+        }
+
+        // --- Recherche ---
+        document.getElementById('songSearchInput').addEventListener('input', function() {
+            var q = this.value.toLowerCase().trim();
+            var allSongs = window._adminSongs || [];
+            if (!q) {
+                window._filteredSongs = allSongs;
+            } else {
+                window._filteredSongs = allSongs.filter(s =>
+                    (s.title || '').toLowerCase().includes(q) ||
+                    (s.artist || '').toLowerCase().includes(q)
+                );
+            }
+            window._currentPage = 1;
+            applyActiveFilter();
+        });
+
+        // --- Filtres bibliothèque ---
+        function applyActiveFilter() {
+            var activeChip = document.querySelector('.filter-chip.active');
+            var filter = activeChip ? activeChip.dataset.filter : 'all';
+            var songs = window._filteredSongs || window._adminSongs || [];
+
+            if (filter === 'youtube') {
+                songs = songs.filter(s => s.status === 'youtube');
+            } else if (filter === 'needs-processing') {
+                songs = songs.filter(s => !s.has_instrumental || !s.has_lyrics);
+            } else if (filter === 'ready') {
+                songs = songs.filter(s => s.has_instrumental && s.has_lyrics);
+            } else if (filter === 'has-lyrics') {
+                songs = songs.filter(s => s.has_lyrics);
+            } else if (filter === 'has-instrumental') {
+                songs = songs.filter(s => s.has_instrumental);
+            }
+
+            window._filteredSongs = songs;
+            renderSongsPage();
+        }
+
+        document.addEventListener('click', (e) => {
+            var chip = e.target.closest('.filter-chip');
+            if (!chip) return;
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+
+            // Réappliquer le filtre sur les songs (tenant compte de la recherche)
+            var q = (document.getElementById('songSearchInput').value || '').toLowerCase().trim();
+            var allSongs = window._adminSongs || [];
+            window._filteredSongs = q ? allSongs.filter(s =>
+                (s.title || '').toLowerCase().includes(q) ||
+                (s.artist || '').toLowerCase().includes(q)
+            ) : allSongs;
+            window._currentPage = 1;
+            applyActiveFilter();
+        });
+
+        // --- Sélection multiple / Batch ---
+        var _selectedSongIds = new Set();
+
+        document.getElementById('selectAllSongs').addEventListener('change', function() {
+            var checked = this.checked;
+            document.querySelectorAll('.song-checkbox').forEach(cb => {
+                cb.checked = checked;
+                if (checked) _selectedSongIds.add(cb.dataset.id);
+                else _selectedSongIds.delete(cb.dataset.id);
+            });
+            updateBatchBar();
+        });
+
+        function updateBatchBar() {
+            document.querySelectorAll('.song-checkbox').forEach(cb => {
+                if (cb.checked) _selectedSongIds.add(cb.dataset.id);
+                else _selectedSongIds.delete(cb.dataset.id);
+            });
+            var bar = document.getElementById('batchBar');
+            var count = _selectedSongIds.size;
+            document.getElementById('batchCount').textContent = count;
+            bar.style.display = count > 0 ? 'flex' : 'none';
+        }
+
+        function clearSelection() {
+            _selectedSongIds.clear();
+            document.querySelectorAll('.song-checkbox').forEach(cb => cb.checked = false);
+            document.getElementById('selectAllSongs').checked = false;
+            updateBatchBar();
+        }
+
+        async function batchTranscribe() {
+            if (!_selectedSongIds.size) return;
+            if (!confirm('Transcrire ' + _selectedSongIds.size + ' chanson(s) avec Whisper ?')) return;
+            for (var id of _selectedSongIds) {
+                try {
+                    await fetch('/api/transcribe/' + id, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                        body: JSON.stringify({ model: 'base' })
+                    });
+                } catch {}
+            }
+            showToast(_selectedSongIds.size + ' transcription(s) lancée(s)', 'success', 'fa-robot');
+            clearSelection();
+        }
+
+        async function batchSeparate() {
+            if (!_selectedSongIds.size) return;
+            if (!confirm('Séparer ' + _selectedSongIds.size + ' chanson(s) avec Demucs ?')) return;
+            for (var id of _selectedSongIds) {
+                try {
+                    await fetch('/api/separate/' + id, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                        body: JSON.stringify({})
+                    });
+                } catch {}
+            }
+            showToast(_selectedSongIds.size + ' séparation(s) lancée(s)', 'success', 'fa-cut');
+            clearSelection();
+        }
+
+        async function batchTranscribeAndSeparate() {
+            if (!_selectedSongIds.size) return;
+            if (!confirm('Transcrire + Séparer ' + _selectedSongIds.size + ' chanson(s) ?')) return;
+            for (var id of _selectedSongIds) {
+                try {
+                    await fetch('/api/separate/' + id, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                        body: JSON.stringify({})
+                    });
+                    await fetch('/api/transcribe/' + id, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                        body: JSON.stringify({ model: 'base' })
+                    });
+                } catch {}
+            }
+            showToast(_selectedSongIds.size + ' traitement(s) lancé(s) (séparation + transcription)', 'success', 'fa-magic');
+            clearSelection();
+        }
+
+        // YT quick search
+        document.getElementById('ytQuickSearchBtn').addEventListener('click', ytQuickSearch);
+        document.getElementById('ytQuickSearch').addEventListener('keydown', e => {
+            if (e.key === 'Enter') ytQuickSearch();
+        });
+
+        async function ytQuickSearch() {
+            var q = document.getElementById('ytQuickSearch').value.trim();
+            if (!q) return;
+            var results = document.getElementById('ytQuickResults');
+            results.innerHTML = '<div class="yt-loading"><i class="fas fa-spinner fa-spin"></i> Recherche YouTube...</div>';
+
+            try {
+                var resp = await fetch('/api/yt-search?q=' + encodeURIComponent(q));
+                var data = await resp.json();
+
+                if (!data || !data.length) {
+                    results.innerHTML = '<div class="yt-loading">Aucun resultat YouTube</div>';
+                    return;
+                }
+
+                results.innerHTML = data.map(r => `
+                    <div class="yt-result-card">
+                        <div class="yt-result-thumb">
+                            ${r.thumbnail ? '<img src="' + escapeHtml(r.thumbnail) + '" alt="">' : '<div class="yt-thumb-ph"><i class="fas fa-music"></i></div>'}
+                        </div>
+                        <div class="yt-result-info">
+                            <div class="yt-result-title">${escapeHtml(r.title)}</div>
+                            <div class="yt-result-channel">${escapeHtml(r.channel)} · ${fmtDur(r.duration)}</div>
+                        </div>
+                        <button class="btn btn-accent btn-sm yt-dl-btn" data-url="${escapeAttr(r.url)}">
+                            <i class="fas fa-download"></i> Importer
+                        </button>
+                    </div>
+                `).join('');
+
+                results.querySelectorAll('.yt-dl-btn').forEach(btn => {
+                    btn.addEventListener('click', () => ytQuickDownload(btn.dataset.url, btn));
+                });
+            } catch (err) {
+                results.innerHTML = '<div class="yt-loading">Erreur: ' + escapeHtml(err.message) + '</div>';
+            }
+        }
+
+        function fmtDur(sec) {
+            if (!sec) return '';
+            return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+        }
+
+        async function ytQuickDownload(url, btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Import...';
+            try {
+                var resp = await fetch('/api/yt-download', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+                var data = await resp.json();
+                if (!resp.ok) throw new Error(data.error || 'Erreur');
+                btn.innerHTML = '<i class="fas fa-check"></i> Importe !';
+                btn.classList.add('btn-success');
+
+                // auto-lancer separation + transcription
+                if (data.song_id) {
+                    fetch('/api/separate/' + data.song_id, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                        body: JSON.stringify({})
+                    }).catch(() => {});
+                    fetch('/api/transcribe/' + data.song_id, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                        body: JSON.stringify({ model: 'base' })
+                    }).catch(() => {});
+                }
+
+                loadSongs();
+            } catch (err) {
+                btn.innerHTML = '<i class="fas fa-times"></i> Echec';
+                setTimeout(() => { btn.innerHTML = '<i class="fas fa-download"></i> Importer'; btn.disabled = false; }, 3000);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadSongs);
+
+        // SSE temps reel
+        function startSSE() {
+            try {
+                var evt = new EventSource('/admin/stream');
+                evt.onmessage = function(e) {
+                    try {
+                        var msg = JSON.parse(e.data);
+                        handleSSEEvent(msg);
+                    } catch {}
+                };
+                evt.onerror = () => { evt.close(); setTimeout(startSSE, 5000); };
+            } catch {}
+        }
+
+        function handleSSEEvent(msg) {
+            if (msg.type === 'alert.new' || msg.type === 'alert.update') {
+                // TODO: debounce si beaucoup d'events arrivent d'un coup
+                fetch('/api/admin/alerts').then(r => r.json()).then(alerts => {
+                    if (Array.isArray(alerts)) {
+                        var nb = alerts.filter(a => a.status === 'untreated').length;
+                        var el = document.getElementById('statAlerts');
+                        if (el) {
+                            el.textContent = nb || '0';
+                            el.classList.add('stat-pulse');
+                            setTimeout(() => el.classList.remove('stat-pulse'), 1500);
+                        }
+                    }
+                }).catch(() => {});
+                showToast('Nouvelle recherche : "' + (msg.data.term || '') + '"', 'info');
+            } else if (msg.type === 'job.done') {
+                var t = msg.data.type;
+                var title = msg.data.title || '';
+                var label = t === 'separate' ? 'Séparation terminée' : 'Paroles prêtes';
+                showToast(label + (title ? ' : ' + title : ''), 'success', t === 'separate' ? 'fa-cut' : 'fa-align-left');
+                loadSongs();
+            } else if (msg.type === 'job.failed') {
+                showToast('Job échoué : ' + (msg.data.error || ''), 'error', 'fa-times-circle');
+            }
+        }
+
+        // toasts
+        function showToast(message, type, icon) {
+            var container = document.getElementById('toastContainer');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'toastContainer';
+                container.className = 'toast-container';
+                document.body.appendChild(container);
+            }
+            var t = document.createElement('div');
+            t.className = 'toast toast-' + (type || 'info');
+            t.innerHTML = '<i class="fas ' + (icon || 'fa-info-circle') + '"></i> <span>' + escapeHtml(message) + '</span>';
+            container.appendChild(t);
+            requestAnimationFrame(() => t.classList.add('show'));
+            setTimeout(() => {
+                t.classList.remove('show');
+                setTimeout(() => t.remove(), 300);
+            }, 4500);
+        }
+
+        // changement mot de passe
+        function openChangePwdModal() {
+            document.getElementById('cpCurrent').value = '';
+            document.getElementById('cpNew').value = '';
+            document.getElementById('cpConfirm').value = '';
+            document.getElementById('cpError').style.display = 'none';
+            document.getElementById('changePwdModal').style.display = 'flex';
+        }
+        function closeChangePwdModal() {
+            document.getElementById('changePwdModal').style.display = 'none';
+        }
+        function toggleCpField(id) {
+            var inp = document.getElementById(id);
+            var ico = inp.parentElement.querySelector('i');
+            if (inp.type === 'password') {
+                inp.type = 'text';
+                ico.className = 'fas fa-eye-slash';
+            } else {
+                inp.type = 'password';
+                ico.className = 'fas fa-eye';
+            }
+        }
+        function submitChangePwd() {
+            var errEl = document.getElementById('cpError');
+            errEl.style.display = 'none';
+            var current = document.getElementById('cpCurrent').value;
+            var newPwd = document.getElementById('cpNew').value;
+            var confirm = document.getElementById('cpConfirm').value;
+            if (!current) { errEl.textContent = 'Entrez votre mot de passe actuel'; errEl.style.display = 'block'; return; }
+            if (newPwd.length < 8) { errEl.textContent = 'Le nouveau mot de passe doit contenir au moins 8 caracteres'; errEl.style.display = 'block'; return; }
+            if (newPwd !== confirm) { errEl.textContent = 'Les mots de passe ne correspondent pas'; errEl.style.display = 'block'; return; }
+            var btn = document.getElementById('cpSubmit');
+            btn.disabled = true;
+            var fd = new FormData();
+            fd.append('current_password', current);
+            fd.append('new_password', newPwd);
+            fd.append('confirm_password', confirm);
+            fd.append('_csrf_token', csrfToken);
+            fetch('/admin/change-password', { method: 'POST', body: fd })
+                .then(r => r.json())
+                .then(data => {
+                    btn.disabled = false;
+                    if (data.ok) {
+                        closeChangePwdModal();
+                        showToast('Mot de passe modifie avec succes', 'success', 'fa-check-circle');
+                    } else {
+                        errEl.textContent = data.error || 'Erreur inconnue';
+                        errEl.style.display = 'block';
+                    }
+                })
+                .catch(() => {
+                    btn.disabled = false;
+                    errEl.textContent = 'Erreur reseau';
+                    errEl.style.display = 'block';
+                });
+        }
+
+        startSSE();
+    </script>
+</body>
+</html>
