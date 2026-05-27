@@ -80,7 +80,6 @@
                         <th>Username</th>
                         <th>Role</th>
                         <th>Cree le</th>
-                        <th>Dernier login</th>
                         <th style="text-align:right;">Actions</th>
                     </tr>
                 </thead>
@@ -93,7 +92,6 @@
                             <span class="role-badge role-{{ a.role }}">{{ a.role }}</span>
                         </td>
                         <td>{{ a.created_at[:10] if a.created_at else '-' }}</td>
-                        <td>{{ a.last_login_at[:16].replace('T', ' ') if a.last_login_at else 'jamais' }}</td>
                         <td style="text-align:right;">
                             <div class="users-actions" style="justify-content:flex-end;">
                                 <button class="btn btn-sm btn-outline" onclick="openResetModal({{ a.id }}, '{{ a.username }}')">
